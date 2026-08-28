@@ -1,0 +1,1501 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>The Guest Who Lied — Case File</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,wght@0,500;0,700;0,900;1,500&family=Crimson+Pro:ital,wght@0,400;0,500;0,600;1,400&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<style>
+  :root{
+    --bg-deep:#05070d;
+    --bg-panel:#0e1728;
+    --bg-panel-2:#121d33;
+    --line:#233355;
+    --line-soft:#1a253f;
+    --frost:#eef2f7;
+    --frost-dim:#aab7cc;
+    --ice:#6f93bc;
+    --ember:#e3a857;
+    --ember-dim:#8a6a3c;
+    --blood:#b3242f;
+    --blood-bright:#e0424c;
+    --seal:#7a1620;
+  }
+
+  *{box-sizing:border-box;}
+  html{scroll-behavior:smooth;}
+  body{
+    margin:0;
+    background:var(--bg-deep);
+    color:var(--frost);
+    font-family:'Crimson Pro', serif;
+    min-height:100vh;
+    position:relative;
+    overflow-x:hidden;
+  }
+
+  #scene-canvas{
+    position:fixed; inset:0; z-index:0; pointer-events:none;
+  }
+
+  body::before{
+    content:"";
+    position:fixed; inset:0; z-index:1; pointer-events:none;
+    background:
+      radial-gradient(ellipse 90% 55% at 50% -5%, rgba(179,36,47,0.14), transparent 60%),
+      radial-gradient(ellipse 120% 70% at 50% 110%, rgba(0,0,0,0.7), transparent 60%),
+      radial-gradient(ellipse 140% 100% at 50% 50%, transparent 35%, rgba(0,0,0,0.6) 100%);
+  }
+
+  .wrap{ position:relative; z-index:2; max-width:1180px; margin:0 auto; padding:0 24px 110px; }
+
+  header{
+    padding:90px 0 50px;
+    text-align:center;
+    perspective:1400px;
+  }
+  .eyebrow{
+    font-family:'JetBrains Mono', monospace;
+    letter-spacing:0.34em;
+    font-size:11px;
+    color:var(--ice);
+    text-transform:uppercase;
+    margin:0 0 18px;
+    opacity:0.9;
+  }
+  h1{
+    font-family:'Bodoni Moda', serif;
+    font-weight:900;
+    font-size:clamp(40px, 7.5vw, 82px);
+    line-height:0.96;
+    margin:0 0 10px;
+    letter-spacing:-0.01em;
+    color:var(--frost);
+    text-shadow:
+      0 1px 0 #d8dde6,
+      0 2px 0 #c3cad8,
+      0 3px 0 #aeb7c9,
+      0 4px 0 #99a4ba,
+      0 6px 10px rgba(0,0,0,0.55),
+      0 14px 28px rgba(0,0,0,0.5);
+    transform-style:preserve-3d;
+    transform:rotateX(6deg);
+  }
+  h1 em{
+    font-style:italic; font-weight:700;
+    color:var(--blood-bright);
+    text-shadow:
+      0 1px 0 #8e1c22,
+      0 2px 0 #74161b,
+      0 3px 0 #5a1114,
+      0 5px 12px rgba(179,36,47,0.55),
+      0 16px 30px rgba(0,0,0,0.55);
+  }
+  .subtitle{
+    font-family:'Crimson Pro', serif;
+    font-style:italic;
+    font-size:19px;
+    color:var(--frost-dim);
+    max-width:540px;
+    margin:0 auto 34px;
+    line-height:1.6;
+  }
+  .progress-row{
+    display:inline-flex; align-items:center; gap:16px;
+    font-family:'JetBrains Mono', monospace;
+    font-size:12px;
+    letter-spacing:0.08em;
+    color:var(--frost-dim);
+    border:1px solid var(--line);
+    background:rgba(14,23,40,0.65);
+    padding:12px 20px;
+    border-radius:2px;
+    box-shadow:0 12px 30px rgba(0,0,0,0.4);
+  }
+  .progress-track{
+    width:150px; height:4px; background:var(--line-soft); position:relative; overflow:hidden;
+  }
+  .progress-fill{
+    position:absolute; inset:0 auto 0 0; width:0%;
+    background:linear-gradient(90deg, var(--ember-dim), var(--ember));
+    transition:width .6s cubic-bezier(.2,.8,.3,1);
+    box-shadow:0 0 8px rgba(227,168,87,0.7);
+  }
+  #progress-count{ color:var(--ember); }
+
+  .calendar{
+    display:grid;
+    grid-template-columns:repeat(6, 1fr);
+    gap:16px;
+    margin-top:14px;
+    perspective:1600px;
+  }
+  @media (max-width:900px){ .calendar{ grid-template-columns:repeat(4,1fr); } }
+  @media (max-width:600px){ .calendar{ grid-template-columns:repeat(3,1fr); gap:11px; } }
+
+  .door{
+    position:relative;
+    aspect-ratio:1/1.1;
+    background:
+      linear-gradient(155deg, rgba(111,147,188,0.08), rgba(0,0,0,0.4) 60%),
+      var(--bg-panel);
+    border:1px solid var(--line);
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    cursor:pointer;
+    font-family:'JetBrains Mono', monospace;
+    transform-style:preserve-3d;
+    transform-origin:left center;
+    transition:transform .12s ease-out, border-color .2s ease, box-shadow .2s ease;
+    will-change:transform;
+  }
+  .door::before{
+    content:"";
+    position:absolute; inset:6px;
+    border:1px solid rgba(111,147,188,0.2);
+    pointer-events:none;
+    transform:translateZ(2px);
+  }
+  .door .num{
+    font-family:'Bodoni Moda', serif;
+    font-weight:700;
+    font-size:32px;
+    color:var(--frost-dim);
+    line-height:1;
+    transform:translateZ(18px);
+    text-shadow:0 1px 0 rgba(0,0,0,0.5), 0 6px 14px rgba(0,0,0,0.5);
+  }
+  .door .lbl{
+    margin-top:7px;
+    font-size:9px;
+    letter-spacing:0.2em;
+    color:#5b6a88;
+    text-transform:uppercase;
+    transform:translateZ(14px);
+  }
+  .door:hover{
+    border-color:var(--ember-dim);
+    box-shadow:0 20px 40px -12px rgba(0,0,0,0.7);
+  }
+  .door:focus-visible{ outline:2px solid var(--ember); outline-offset:2px; }
+  .door.opened{
+    background:
+      radial-gradient(ellipse 90% 90% at 50% 30%, rgba(227,168,87,0.18), transparent 70%),
+      var(--bg-panel-2);
+    border-color:var(--ember-dim);
+  }
+  .door.opened .num{ color:var(--ember); }
+  .door.opened::after{
+    content:"solved";
+    position:absolute; bottom:10px;
+    font-size:8px; letter-spacing:0.16em; color:var(--ember-dim); text-transform:uppercase;
+    transform:translateZ(14px);
+  }
+  .door.final{ border-color:var(--seal); }
+  .door.final .num{ color:var(--blood-bright); }
+  .door.final:hover{ border-color:var(--blood-bright); box-shadow:0 20px 44px -10px rgba(179,36,47,0.45); }
+  .door.swing{
+    transform:rotateY(-108deg) translateZ(30px) !important;
+    transition:transform .55s cubic-bezier(.5,0,.75,0);
+  }
+
+  .backdrop{
+    position:fixed; inset:0; z-index:20;
+    background:rgba(3,5,10,0.86);
+    backdrop-filter:blur(3px);
+    display:none;
+    align-items:flex-start;
+    justify-content:center;
+    padding:6vh 18px;
+    overflow-y:auto;
+    perspective:1800px;
+  }
+  .backdrop.show{ display:flex; }
+
+  .panel{
+    width:100%; max-width:700px;
+    background:var(--bg-panel);
+    border:1px solid var(--line);
+    position:relative;
+    margin-bottom:6vh;
+    box-shadow:0 40px 90px -20px rgba(0,0,0,0.8);
+    transform-style:preserve-3d;
+    animation:panelIn .5s cubic-bezier(.16,1,.3,1);
+  }
+  @keyframes panelIn{
+    from{ opacity:0; transform:rotateX(-14deg) translateY(40px) translateZ(-80px); }
+    to{ opacity:1; transform:rotateX(0deg) translateY(0) translateZ(0); }
+  }
+  .panel-top{
+    display:flex; align-items:center; justify-content:space-between;
+    padding:24px 28px;
+    border-bottom:1px solid var(--line);
+    background:rgba(0,0,0,0.2);
+  }
+  .panel-top .day-tag{
+    font-family:'JetBrains Mono', monospace;
+    font-size:11px;
+    letter-spacing:0.24em;
+    color:var(--ice);
+    text-transform:uppercase;
+  }
+  .panel-top h2{
+    font-family:'Bodoni Moda', serif;
+    font-size:27px;
+    font-weight:700;
+    margin:5px 0 0;
+  }
+  .close-btn{
+    background:none; border:1px solid var(--line); color:var(--frost-dim);
+    width:36px; height:36px;
+    font-size:17px; line-height:1; cursor:pointer;
+    font-family:'JetBrains Mono', monospace;
+    transition:border-color .15s ease, color .15s ease, transform .15s ease;
+  }
+  .close-btn:hover{ border-color:var(--blood-bright); color:var(--blood-bright); transform:rotate(90deg); }
+
+  .panel-body{ padding:30px 28px 36px; }
+
+  .section-label{
+    font-family:'JetBrains Mono', monospace;
+    font-size:11px;
+    letter-spacing:0.22em;
+    text-transform:uppercase;
+    color:var(--ice);
+    margin:0 0 16px;
+    display:flex; align-items:center; gap:10px;
+  }
+  .section-label::after{ content:""; flex:1; height:1px; background:var(--line); }
+
+  .hint-list{ list-style:none; margin:0 0 8px; padding:0; display:flex; flex-direction:column; gap:12px; }
+  .hint-item{
+    border:1px solid var(--line-soft);
+    background:rgba(0,0,0,0.18);
+    padding:15px 17px;
+    font-size:16px;
+    line-height:1.6;
+    font-style:italic;
+    color:var(--frost-dim);
+    animation:hintIn .4s cubic-bezier(.2,.8,.3,1);
+  }
+  @keyframes hintIn{ from{ opacity:0; transform:translateY(10px) scale(0.98);} to{ opacity:1; transform:translateY(0) scale(1);} }
+  .hint-item .hn{
+    font-family:'JetBrains Mono', monospace;
+    font-style:normal;
+    font-size:10px;
+    letter-spacing:0.16em;
+    color:var(--ember);
+    display:block;
+    margin-bottom:6px;
+  }
+
+  .reveal-btn{
+    margin-top:6px;
+    width:100%;
+    background:none;
+    border:1px solid var(--ember-dim);
+    color:var(--ember);
+    font-family:'JetBrains Mono', monospace;
+    font-size:11px;
+    letter-spacing:0.16em;
+    text-transform:uppercase;
+    padding:14px;
+    cursor:pointer;
+    transition:background .15s ease, transform .1s ease;
+  }
+  .reveal-btn:hover{ background:rgba(227,168,87,0.1); }
+  .reveal-btn:active{ transform:scale(0.98); }
+
+  .mcq-list{ list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:10px; }
+  .mcq-btn{
+    display:flex; align-items:center; gap:12px;
+    width:100%;
+    text-align:left;
+    background:rgba(0,0,0,0.18);
+    border:1px solid var(--line-soft);
+    color:var(--frost);
+    font-family:'Crimson Pro', serif;
+    font-size:15.5px;
+    line-height:1.5;
+    padding:13px 16px;
+    cursor:pointer;
+    transition:border-color .15s ease, background .15s ease, transform .1s ease;
+  }
+  .mcq-btn:hover{ border-color:var(--ember-dim); background:rgba(227,168,87,0.06); }
+  .mcq-btn:active{ transform:scale(0.99); }
+  .mcq-btn .letter{
+    font-family:'JetBrains Mono', monospace;
+    font-size:11px;
+    color:var(--ice);
+    border:1px solid var(--line-soft);
+    width:22px; height:22px;
+    flex-shrink:0;
+    display:flex; align-items:center; justify-content:center;
+  }
+  .mcq-btn[disabled]{ cursor:default; }
+  .mcq-btn.correct{ border-color:#4e9b5e; background:rgba(78,155,94,0.12); }
+  .mcq-btn.correct .letter{ border-color:#4e9b5e; color:#7fce8f; }
+  .mcq-btn.incorrect{ border-color:var(--blood-bright); background:rgba(224,66,76,0.1); }
+  .mcq-btn.incorrect .letter{ border-color:var(--blood-bright); color:var(--blood-bright); }
+  .mcq-btn.dim{ opacity:0.5; }
+
+  .feedback-banner{
+    margin-top:14px;
+    padding:12px 16px;
+    font-family:'JetBrains Mono', monospace;
+    font-size:11.5px;
+    letter-spacing:0.04em;
+    border-left:2px solid var(--ember-dim);
+    background:rgba(0,0,0,0.16);
+    color:var(--frost-dim);
+    text-transform:uppercase;
+  }
+  .feedback-banner.correct{ border-left-color:#4e9b5e; color:#8fd89e; }
+  .feedback-banner.incorrect{ border-left-color:var(--blood-bright); color:#f0a3a8; }
+
+  .mcq-btn{ position:relative; overflow:visible; }
+  .mcq-btn .spark{
+    position:absolute; left:50%; top:50%;
+    width:4px; height:4px; border-radius:50%;
+    pointer-events:none; opacity:0;
+  }
+  .mcq-btn .spark.pop{ animation:sparkPop .65s ease-out forwards; }
+  @keyframes sparkPop{
+    0%{ opacity:1; transform:translate(-50%,-50%) scale(1); }
+    100%{ opacity:0; transform:translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(0.2); }
+  }
+  .mcq-btn.correct-flash{ animation:none; }
+  .mcq-btn.correct-flash::after{
+    content:"";
+    position:absolute; inset:-3px;
+    border:2px solid #4e9b5e;
+    border-radius:2px;
+    animation:ringPulse .7s ease-out;
+    pointer-events:none;
+  }
+  @keyframes ringPulse{
+    0%{ transform:scale(1); opacity:0.9; }
+    100%{ transform:scale(1.18); opacity:0; }
+  }
+  .mcq-btn.correct-flash::before{
+    content:"";
+    position:absolute; inset:0;
+    background:linear-gradient(100deg, transparent 30%, rgba(255,255,255,0.4) 50%, transparent 70%);
+    background-size:220% 100%;
+    background-position:160% 0;
+    animation:shineSweep .55s ease-out;
+    pointer-events:none;
+  }
+  @keyframes shineSweep{
+    0%{ background-position:160% 0; }
+    100%{ background-position:-60% 0; }
+  }
+
+  .mcq-btn.wrong-shake{ animation:btnShake .5s cubic-bezier(.36,.07,.19,.97); border-color:var(--blood-bright) !important; }
+  @keyframes btnShake{
+    10%,90%{ transform:translateX(-1px); }
+    20%,80%{ transform:translateX(2px); }
+    30%,50%,70%{ transform:translateX(-4px); }
+    40%,60%{ transform:translateX(4px); }
+  }
+  .crack-svg{ position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
+  .crack-svg path{
+    fill:none; stroke:var(--blood-bright); stroke-width:1.4; opacity:0.9;
+    stroke-dasharray:1; stroke-dashoffset:1;
+    animation:crackDraw .32s ease-out forwards;
+  }
+  @keyframes crackDraw{ to{ stroke-dashoffset:0; } }
+  .mcq-btn .redshard{
+    position:absolute; left:50%; top:50%;
+    width:10px; height:10px;
+    background:var(--blood-bright);
+    clip-path:polygon(0 0, 100% 0, 60% 100%);
+    pointer-events:none; opacity:0;
+  }
+  .mcq-btn .redshard.fly{ animation:redShardFly .6s cubic-bezier(.2,.8,.4,1) forwards; }
+  @keyframes redShardFly{
+    0%{ opacity:1; transform:translate(-50%,-50%) rotate(0deg) scale(1); }
+    100%{ opacity:0; transform:translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) rotate(var(--rot)) scale(0.3); }
+  }
+
+  .panel.impact-wrong{ animation:panelShakeBig .5s cubic-bezier(.36,.07,.19,.97); }
+  @keyframes panelShakeBig{
+    10%,90%{ transform:translateX(-2px) rotate(-0.2deg); }
+    20%,80%{ transform:translateX(5px) rotate(0.2deg); }
+    30%,50%,70%{ transform:translateX(-9px); }
+    40%,60%{ transform:translateX(9px); }
+  }
+  .panel.impact-correct{ animation:panelPunch .4s ease; }
+  @keyframes panelPunch{
+    0%{ transform:scale(1); }
+    35%{ transform:scale(1.018); }
+    100%{ transform:scale(1); }
+  }
+
+  .stamp{
+    position:absolute; left:50%; top:38%; z-index:30;
+    transform:translate(-50%,-50%) scale(2.4) rotate(-10deg);
+    opacity:0;
+    padding:16px 30px;
+    border:4px double;
+    border-radius:4px;
+    font-family:'Bodoni Moda', serif;
+    font-weight:900;
+    font-size:clamp(22px, 5vw, 30px);
+    letter-spacing:0.1em;
+    text-transform:uppercase;
+    pointer-events:none;
+    white-space:nowrap;
+    background:rgba(5,7,13,0.35);
+  }
+  .stamp.correct{ color:#5fb672; border-color:#5fb672; text-shadow:0 0 18px rgba(95,182,114,0.6); }
+  .stamp.incorrect{ color:var(--blood-bright); border-color:var(--blood-bright); text-shadow:0 0 18px rgba(224,66,76,0.6); }
+  .stamp.slam{ animation:stampSlam .55s cubic-bezier(.2,1.4,.4,1) forwards; }
+  @keyframes stampSlam{
+    0%{ opacity:0; transform:translate(-50%,-50%) scale(2.6) rotate(var(--rot)); filter:blur(8px); }
+    55%{ opacity:1; transform:translate(-50%,-50%) scale(0.9) rotate(calc(var(--rot) * 0.35)); filter:blur(0); }
+    72%{ transform:translate(-50%,-50%) scale(1.06) rotate(calc(var(--rot) * 0.55)); }
+    100%{ opacity:1; transform:translate(-50%,-50%) scale(1) rotate(calc(var(--rot) * 0.5)); }
+  }
+  .stamp.fade-out{ animation:stampFadeOut .4s ease forwards; }
+  @keyframes stampFadeOut{
+    to{ opacity:0; transform:translate(-50%,-50%) scale(0.94) rotate(calc(var(--rot) * 0.5)); }
+  }
+
+  .panel-body.flash-correct::after{
+    content:"";
+    position:fixed; inset:0; z-index:25; pointer-events:none;
+    background:radial-gradient(ellipse 60% 40% at 50% 30%, rgba(227,168,87,0.16), transparent 70%);
+    animation:flashFade .7s ease-out forwards;
+  }
+  .panel-body.flash-wrong::after{
+    content:"";
+    position:fixed; inset:0; z-index:25; pointer-events:none;
+    background:radial-gradient(ellipse 60% 40% at 50% 30%, rgba(224,66,76,0.18), transparent 70%);
+    animation:flashFade .7s ease-out forwards;
+  }
+  @keyframes flashFade{ 0%{ opacity:1; } 100%{ opacity:0; } }
+
+  .feedback-banner.correct{ animation:bannerPopIn .4s cubic-bezier(.34,1.56,.64,1); }
+  @keyframes bannerPopIn{
+    0%{ transform:scale(0.85) translateY(6px); opacity:0; }
+    100%{ transform:scale(1) translateY(0); opacity:1; }
+  }
+  .feedback-banner.incorrect{ animation:bannerShakeIn .5s ease; }
+  @keyframes bannerShakeIn{
+    0%{ opacity:0; transform:translateX(0); }
+    15%{ opacity:1; transform:translateX(-6px); }
+    30%{ transform:translateX(5px); }
+    45%{ transform:translateX(-4px); }
+    60%{ transform:translateX(3px); }
+    75%{ transform:translateX(-2px); }
+    100%{ transform:translateX(0); }
+  }
+  .feedback-banner{ display:flex; align-items:center; gap:9px; }
+  .feedback-banner svg{ width:15px; height:15px; flex-shrink:0; }
+  .feedback-banner svg path{
+    fill:none; stroke-width:2.4; stroke-linecap:round; stroke-linejoin:round;
+    stroke-dasharray:1; stroke-dashoffset:1;
+    animation:drawPath .4s ease forwards .12s;
+  }
+  .feedback-banner.correct svg path{ stroke:#7fce8f; }
+  .feedback-banner.incorrect svg path{ stroke:var(--blood-bright); }
+  @keyframes drawPath{ to{ stroke-dashoffset:0; } }
+
+  .seal-wrap.locked .seal{ opacity:0.35; cursor:not-allowed; filter:grayscale(0.6); }
+  .seal-wrap.locked .seal-note{ color:#3c4a68; }
+
+  .solution-block{ margin-top:32px; }
+  .seal-wrap{
+    display:flex; flex-direction:column; align-items:center; gap:16px;
+    padding:40px 20px;
+    border:1px solid var(--line-soft);
+    background:rgba(0,0,0,0.22);
+    position:relative;
+    min-height:170px;
+  }
+  .seal{
+    width:70px; height:70px; border-radius:50%;
+    background:radial-gradient(circle at 34% 30%, #b3383f, var(--seal) 72%);
+    border:1px solid #4c0d13;
+    display:flex; align-items:center; justify-content:center;
+    font-family:'Bodoni Moda', serif;
+    font-weight:700;
+    font-size:10.5px;
+    letter-spacing:0.04em;
+    color:#f2c9c9;
+    text-align:center;
+    cursor:pointer;
+    box-shadow:0 10px 24px -6px rgba(122,22,32,0.65), inset 0 2px 4px rgba(255,255,255,0.15), inset 0 -3px 6px rgba(0,0,0,0.4);
+    transform-style:preserve-3d;
+    transition:transform .15s ease;
+  }
+  .seal:hover{ transform:scale(1.06) translateZ(6px); }
+  .seal:active{ transform:scale(0.94); }
+  .seal.breaking{ animation:sealShake .4s ease; }
+  @keyframes sealShake{
+    0%,100%{ transform:translateX(0); }
+    20%{ transform:translateX(-3px) rotate(-2deg); }
+    40%{ transform:translateX(3px) rotate(2deg); }
+    60%{ transform:translateX(-2px) rotate(-1deg); }
+    80%{ transform:translateX(2px) rotate(1deg); }
+  }
+  .shard{
+    position:absolute; top:50%; left:50%;
+    width:14px; height:14px;
+    background:var(--seal);
+    pointer-events:none;
+    opacity:0;
+  }
+  .shard.fly{ animation:shardFly .7s cubic-bezier(.2,.8,.4,1) forwards; }
+  @keyframes shardFly{
+    0%{ opacity:1; transform:translate(-50%,-50%) rotate(0deg) scale(1); }
+    100%{ opacity:0; transform:translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) rotate(var(--rot)) scale(0.3); }
+  }
+  .seal-note{
+    font-family:'JetBrains Mono', monospace;
+    font-size:11px;
+    letter-spacing:0.1em;
+    color:#5b6a88;
+    text-transform:uppercase;
+    text-align:center;
+  }
+
+  .solution-text{ display:none; }
+  .solution-text.show{ display:block; animation:unfold .5s cubic-bezier(.16,1,.3,1); }
+  @keyframes unfold{ from{ opacity:0; transform:translateY(10px) rotateX(-8deg); } to{ opacity:1; transform:translateY(0) rotateX(0); } }
+
+  .answer-line{
+    font-family:'Bodoni Moda', serif;
+    font-size:23px;
+    font-weight:700;
+    color:var(--ember);
+    margin:0 0 14px;
+    text-shadow:0 2px 12px rgba(227,168,87,0.25);
+  }
+  .solution-body{ font-size:16.5px; line-height:1.75; color:var(--frost); margin:0 0 16px; }
+  .conclusion{
+    border-left:2px solid var(--blood-bright);
+    padding:4px 0 4px 16px;
+    font-style:italic;
+    color:var(--frost-dim);
+    font-size:16px;
+    line-height:1.7;
+  }
+
+  .final-panel .panel-top{ border-bottom-color:var(--seal); }
+  .final-meta{ display:flex; flex-direction:column; gap:14px; margin-bottom:26px; }
+  .final-row{ display:flex; gap:14px; font-size:15.5px; line-height:1.6; }
+  .final-row .k{
+    font-family:'JetBrains Mono', monospace;
+    font-size:10px; letter-spacing:0.14em; text-transform:uppercase; color:var(--ember-dim);
+    min-width:100px; padding-top:3px; flex-shrink:0;
+  }
+  .final-row .v{ color:var(--frost); }
+
+  .review-cta{
+    display:flex; flex-direction:column; align-items:center; gap:14px;
+    margin-top:64px;
+    padding:40px 20px;
+    border-top:1px solid var(--line);
+  }
+  .review-cta p{
+    font-family:'Crimson Pro', serif;
+    font-style:italic;
+    font-size:16px;
+    color:var(--frost-dim);
+    margin:0;
+    text-align:center;
+  }
+  .review-btn{
+    display:inline-flex; align-items:center; gap:10px;
+    background:linear-gradient(180deg, #c23540, var(--seal));
+    color:#fbe4e6;
+    border:1px solid #4c0d13;
+    font-family:'JetBrains Mono', monospace;
+    font-size:12px;
+    letter-spacing:0.18em;
+    text-transform:uppercase;
+    text-decoration:none;
+    padding:15px 30px;
+    box-shadow:0 14px 30px -10px rgba(122,22,32,0.6), inset 0 1px 0 rgba(255,255,255,0.15);
+    transition:transform .15s ease, box-shadow .15s ease;
+  }
+  .review-btn:hover{ transform:translateY(-2px); box-shadow:0 18px 36px -8px rgba(122,22,32,0.75), inset 0 1px 0 rgba(255,255,255,0.18); }
+  .review-btn:active{ transform:translateY(0); }
+  .review-btn svg{ width:14px; height:14px; }
+
+  .finale-overlay{
+    position:fixed; inset:0; z-index:40;
+    background:rgba(3,5,10,0.94);
+    display:none; align-items:center; justify-content:center;
+    opacity:0; transition:opacity .8s ease;
+    padding:24px;
+  }
+  .finale-overlay.show{ display:flex; }
+  .finale-overlay.visible{ opacity:1; }
+  .finale-content{
+    text-align:center; max-width:540px;
+    opacity:0; transform:translateY(24px);
+    transition:opacity .8s ease .25s, transform .8s ease .25s;
+  }
+  .finale-content.visible{ opacity:1; transform:translateY(0); }
+  .finale-eyebrow{
+    font-family:'JetBrains Mono', monospace;
+    letter-spacing:0.32em;
+    font-size:11px;
+    color:var(--ember);
+    text-transform:uppercase;
+    margin:0 0 18px;
+  }
+  .finale-title{
+    font-family:'Bodoni Moda', serif;
+    font-weight:900;
+    font-size:clamp(34px, 6vw, 58px);
+    line-height:1.02;
+    margin:0 0 18px;
+    color:var(--frost);
+    text-shadow:0 2px 0 #c3cad8, 0 4px 0 #99a4ba, 0 10px 22px rgba(0,0,0,0.55);
+  }
+  .finale-sub{
+    font-family:'Crimson Pro', serif;
+    font-style:italic;
+    font-size:17px;
+    color:var(--frost-dim);
+    line-height:1.6;
+    margin:0 0 34px;
+  }
+  .finale-actions{ display:flex; flex-direction:column; align-items:center; gap:16px; }
+  .finale-close{
+    background:none; border:none;
+    font-family:'JetBrains Mono', monospace;
+    font-size:11px;
+    letter-spacing:0.14em;
+    text-transform:uppercase;
+    color:#5b6a88;
+    cursor:pointer;
+    padding:6px;
+  }
+  .finale-close:hover{ color:var(--frost-dim); }
+
+  footer{
+    text-align:center;
+    padding:36px 20px 10px;
+    font-family:'JetBrains Mono', monospace;
+    font-size:11px;
+    letter-spacing:0.12em;
+    color:#3c4a68;
+    position:relative; z-index:2;
+  }
+
+  @media (prefers-reduced-motion: reduce){
+    *{ animation-duration:0.01ms !important; animation-iteration-count:1 !important; transition-duration:0.01ms !important; }
+    #scene-canvas{ display:none; }
+  }
+</style>
+</head>
+<body>
+
+<canvas id="scene-canvas"></canvas>
+
+<div class="wrap">
+
+  <header id="hero">
+    <p class="eyebrow">An interactive case file</p>
+    <h1>Save him <em>before</em><br>Christmas</h1>
+    <p class="subtitle">Twenty-four doors. Twenty-four nights. Open one day at a time — progressive hints if you want to reason it out, the full solution when you're ready to break the seal.</p>
+    <div class="progress-row">
+      <span>Investigation</span>
+      <div class="progress-track"><div class="progress-fill" id="progress-fill"></div></div>
+      <span><span id="progress-count">0</span> / 24 days solved</span>
+    </div>
+  </header>
+
+  <main class="calendar" id="calendar"></main>
+
+  <div class="review-cta">
+    <p>Solved the case? The next reader deserves to know if it was worth the twenty-four nights.</p>
+    <a class="review-btn" href="#" id="review-link" target="_blank" rel="noopener">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/></svg>
+      Leave a review
+    </a>
+  </div>
+
+  <footer>The Guest Who Lied — Save Him Before Christmas</footer>
+
+</div>
+
+<div class="backdrop" id="backdrop">
+  <div class="panel" id="panel"></div>
+</div>
+
+<div class="finale-overlay" id="finale-overlay">
+  <div class="finale-content" id="finale-content">
+    <p class="finale-eyebrow">Case file · Complete</p>
+    <h2 class="finale-title">The case is closed.</h2>
+    <p class="finale-sub">Twenty-four nights, one truth. If this story kept you up, the next reader deserves to know it was worth it.</p>
+    <div class="finale-actions">
+      <a class="review-btn" href="#" id="finale-review-btn" target="_blank" rel="noopener">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/></svg>
+        Leave a review
+      </a>
+      <button class="finale-close" id="finale-close">Close</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const DAYS = [
+{day:1, hints:[
+  "Don't trust the first thing everyone points to. Look for another way to figure out the time in the room.",
+  "The candle and the wristwatch together tell a story. When was the candle most likely lit?",
+  "If the candle was lit at nine and burned for about forty minutes, the time on the wristwatch is more reliable than the time on the wall clock."
+], options:["10:15 p.m., the time on the wall clock","9:00 p.m., when the candle was lit","9:40 p.m., the time on the wristwatch","9:45 p.m., when the doctor saw Marco"], correctIndex:2,answer:"21:40 / 9:40 p.m.", body:"The note on the candle reads \u201cLight at nine.\u201d The degree of burn suggests about 40 minutes of burning. The wristwatch reads 9:40 p.m., which is consistent with the candle. The wall clock, stopped at 10:15 p.m., is easy to fake (it may have been moved or stopped later).", conclusion:"The actual time of death is approximately 9:40 p.m., not 10:15 p.m."},
+
+{day:2, hints:[
+  "Focus on when people see Marco and when they don't. Where are the empty spaces?",
+  "Look at the times: Sofia is in the kitchen until 9:30, the doctor sees Marco at 9:45. What happens in-between?",
+  "You're looking for a short window when Marco could have gone to the study unnoticed. It starts after 9:30 and ends before 9:45."
+], options:["9:00–09:30 p.m.","9:30–09:45 p.m.","9:45–10:00 p.m.","After 10:00 p.m."], correctIndex:1,answer:"Between 9:30 and 9:45 p.m.", body:"Sofia's statement covers the 9:00–9:30 period in the kitchen. The doctor sees Marco in the corridor at 9:45. Eleanor arrives at the study door \u201cshortly after ten\u201d and gets no answer. The only interval not covered by any testimony is 9:30–9:45.", conclusion:"This is therefore the window in which, in everyone else's eyes, Marco could have been with Richard."},
+
+{day:3, hints:[
+  "The tea cup in the corridor was cold when you found it. Think about how long tea takes to go cold in an unheated corridor in winter — and work backwards from the time the body was discovered.",
+  "Nobody claims the cup. Eleanor drinks only coffee. Sofia was in the kitchen. Thomas says he has no idea. That leaves a very short list of people who could have left it there.",
+  "The cup is outside the study door. The pen inside the study is uncapped and dry. Two objects, two questions — and both of them point to the same stretch of corridor at the same time of night."
+], options:["Eleanor's — she was near the study","Sofia's — she stepped out of the kitchen","Thomas's — he was patrolling the corridor","Someone not yet named"], correctIndex:3,answer:null, body:"The cup is cold when it is found, on the morning of December 3rd. Tea goes cold in an unheated corridor in roughly 8–10 hours. This means the cup was left there the previous evening, most likely between 21:00 and 23:00. No guest claims it: Eleanor drinks only coffee, Sofia was in the kitchen, Thomas denies all knowledge. The cup is placed exactly outside the study door.", conclusion:"The cup belongs to someone who was in the corridor near the study that evening — someone no one has named yet. For now it looks like a minor detail. Keep it in mind."},
+
+{day:4, hints:[
+  "Sometimes people hide what they cannot say openly in the first letters of their lines.",
+  "Look at the beginning of each line in Marco's diary. Read the first letters from top to bottom.",
+  "You're not looking for a sentence. You're looking for the name of a room in the chalet."
+], options:["STUDY","CELLAR","KITCHEN","GARDEN"], correctIndex:2,answer:"KITCHEN", body:"Marco cannot write openly where he was without risking someone else. He hides the word \u201cKITCHEN\u201d in the initials of each line of the diary entry. This suggests that after leaving the study he went to the kitchen — something that can become verifiable later when compared with other testimonies.", conclusion:null},
+
+{day:5, hints:[
+  "Ask yourself: does this drawer look like someone's panic… or someone's performance?",
+  "Compare what you know about Marco's usual mess with what you're seeing now. Has his personality suddenly changed overnight?",
+  "A man in panic hides things badly, not neatly. A neat drawer suggests a calm hand — probably not Marco's."
+], options:["Marco hid it himself in a panic","The evidence was planted by someone else","It was always there and no one noticed","Richard placed it as a warning"], correctIndex:1,answer:"The evidence was planted.", body:"Previous information: Marco is messy, especially in the top drawer. A guilty person in a panic tends to shove an object in quickly, without tidying the rest. Here the drawer is tidy, and the object is placed in an almost too obvious position. This fits someone who staged the \u201cdiscovery\u201d in order to frame Marco.", conclusion:"It is not yet enough to clear him, but it is enough to doubt the authenticity of the evidence."},
+
+{day:6, hints:[
+  "Start with a simple question: who could realistically get back to the place this object originally belonged?",
+  "Use the access list. Eliminate every guest who never entered Richard's study that day.",
+  "Don't decide who did it. Simply list everyone who, other than Marco, could have moved it."
+], options:["Only Marco ever had access to it","At least one other guest could also have placed it","No one besides Richard could touch it","The object never left the study"], correctIndex:1,answer:null, body:"Consider who realistically had access to the original location of the object — Thomas as caretaker, Eleanor as an agent using the study, and so on.", conclusion:"Marco is not the only one who could have had the object. At least one other person could have planted it in his room."},
+
+{day:7, hints:[
+  "Eleanor heard footsteps at 21:20. Thomas's logbook places him at the entrance at 21:00 and near the generator at 21:30. Could Thomas have been in the corridor at 21:20 as well — or does his schedule rule that out?",
+  "The footsteps were described as light and quick. Thomas is described elsewhere as having a heavy tread. Think about who in the chalet moves lightly.",
+  "The wine glass with lipstick is a separate question from the footsteps. Focus on the footsteps first. Then ask: who was moving through the ground floor at 21:20, and where were they going?"
+], options:["Thomas — despite his heavy tread","Richard, walking to his own study","Someone lighter, not yet identified","Dr. Whitmore, doing his rounds"], correctIndex:2,answer:null, body:"Thomas's logbook places him at the entrance at 21:00 and near the generator at 21:30. A detour through the corridor at 21:20 is physically possible but inconsistent with his described heavy tread. The footsteps Eleanor heard were light and quick — more consistent with a smaller or lighter person moving purposefully. The wine glass with lipstick is a separate clue pointing to Eleanor's presence in the lounge after she claimed to be in her room — this will be developed further.", conclusion:"The footsteps at 21:20 do not belong to Thomas. They belong to someone lighter, moving with a clear purpose along the ground-floor corridor. Who that was remains unanswered for now — but the question is open."},
+
+{day:8, hints:[
+  "Match every detail of the object to each guest's life.",
+  "Who writes for a living? Who would buy something expensive abroad?",
+  "Even if they deny it, the glove clearly fits one life more than the others."
+], options:["It proves who the killer is","Someone is lying about the object, but not necessarily about the murder","The object has nothing to do with the case","It clears every guest completely"], correctIndex:1,answer:null, body:"Weigh the most plausible candidate against the details gathered so far.", conclusion:"Someone is lying about this object — but not necessarily about the murder."},
+
+{day:9, hints:[
+  "Focus on what Richard does not want to happen to Marco.",
+  "Does he sound afraid of Marco, or afraid for Marco?",
+  "If he is afraid they will turn Marco into a villain, what does that imply about guilt?"
+], options:["That Marco would harm someone else","That Marco would be wrongly framed","That Marco would demand money","That Marco would leave without warning"], correctIndex:1,answer:null, body:"Read the key sentences in the letter closely — Richard is not accusing Marco. He is protecting him in advance from an accusation he fears is coming.", conclusion:"Richard was afraid that Marco would be framed."},
+
+{day:10, hints:[
+  "Compare the time of the conversation with the time of the written notes.",
+  "Why would a doctor move an appointment backwards in time, in his recollection?",
+  "Two different 'last visits' cannot both be true. Which is harder to fake: a spoken conversation or written notes?"
+], options:["The doctor's memory is simply unreliable","The doctor is very likely covering something up","There is no real discrepancy","Someone forged the doctor's notes"], correctIndex:1,answer:null, body:"The discrepancy between what the doctor says and what his own notebook records suggests he is covering something up — without yet saying exactly what.", conclusion:null},
+
+{day:11, hints:[
+  "You have four time markers. Start with the most reliable one: Richard's own wristwatch. It is a personal object he would have set himself. What time does it show?",
+  "Now use the candle. It was lit at 21:00 and burned to roughly halfway. A standard candle of that size burns approximately one centimetre per hour. How long had it been burning when it was extinguished or left?",
+  "The wall clock stopped at 22:15. But you already know from the generator log — which you will find later — that the power went out at 21:40. A non-battery clock that loses power stops immediately. What does that tell you about the wall clock's reliability as a time marker?"
+], options:["22:00–22:15","21:00–21:10","21:35–21:45","21:45–22:00"], correctIndex:2,answer:"Window of death: between 21:35 and 21:45.", body:"Richard's wristwatch: shows 21:40. It is the most reliable because it is personal and battery-powered, not affected by the blackout. Candle: lit at 21:00, burned halfway down — roughly 30–45 minutes of burning, so it went out or was left between 21:30 and 21:45. Dr. Whitmore's notebook: Richard was alive at 21:10 when the doctor visited him. Wall clock: stopped at 22:15 but — as will be discovered on Day 15 — the generator went out at 21:40 and was restarted at 21:55. The wall clock is not battery-powered: it actually stopped at 21:40 and was later re-set or misread, giving a false time.", conclusion:"The death window is 21:35–21:45. The wall clock was unreliable from the beginning. All alibis must now be re-evaluated based on this new timing."},
+
+{day:12, hints:[
+  "The penalty is added on top of what she has already lost.",
+  "Think it through: you return the advance, then you pay half of it again.",
+  "The advance plus 50% of the same advance equals 150% of the original amount."
+], options:["100% of the advance","50% of the advance","150% of the advance","200% of the advance"], correctIndex:2,answer:null, body:"Walk through the calculation step by step: Sofia's financial penalty becomes very large — 1.5 times the advance — which creates a strong but not necessarily murderous motive.", conclusion:null},
+
+{day:13, hints:[
+  "Read the logbook as if it were a diary.",
+  "Can you write an entry in your own hand while you are asleep?",
+  "Every time he claims to be in bed, ask yourself: is there evidence that he was somewhere else?"
+], options:["He was asleep all night, as he claims","He was awake and moving during the death window","He was in the kitchen with Sofia","He never left the entrance hall"], correctIndex:1,answer:null, body:"There is a contradiction between Thomas's claim to be asleep and the times of his own patrol entries, which place him awake and moving during the death window.", conclusion:null},
+
+{day:14, hints:[
+  "Richard wrote about four people he knew well. You have spent fourteen days with four guests. Start with the easiest match: which guest fits the description of the literary agent who measures everything in profit and loss?",
+  "The caretaker character is the most important one for the investigation. Think about who in the chalet moves unseen, has access to every room, and volunteers as little information as possible.",
+  "Marco stopped mid-sentence when you mentioned the manuscript. He said he was not the only one who knew someone had been moving around the house that night — and then he stopped. Think about what he almost said, and who he might have been protecting by not finishing."
+], options:["Eleanor","Sofia","Dr. Whitmore","Thomas"], correctIndex:3,answer:null, body:"Literary agent → Eleanor: measures every relationship in profit and loss. Doctor → Dr. Whitmore: committed a serious professional mistake and covered it up. Young writer → Sofia: desperate for her first contract, willing to do anything. Caretaker → Thomas: moves invisibly, sees everything, says very little. Marco's unfinished sentence — \u201cI wasn't the only one who knew someone was moving around that night\u201d — is the third micro-clue in the series. Marco saw someone in the corridor that night whom he chose not to name.", conclusion:"Richard's manuscript already contained the solution to the case — Thomas knew it, which is why he tore out the final pages. Marco's broken sentence is something else: a silent act of protection for someone who has not yet been named."},
+
+{day:15, hints:[
+  "List the elements that depend on the generator to keep time.",
+  "Think about what happens to wall clocks and lights when the power fails.",
+  "A well-planned blackout can change everyone's perception of when something happened."
+], options:["It proves the killer's innocence","It lets the killer shift the perceived time of death","It has no effect on the investigation","It only affects the kitchen lights"], correctIndex:1,answer:null, body:"The blackout makes the false 10:15 believable, shifting the supposed time of death later — allowing Thomas to claim he was elsewhere when Richard supposedly died, and making everyone trust a wrong clock.", conclusion:null},
+
+{day:16, hints:[
+  "For each person, ask one question: are they better off or worse off now that Richard is gone?",
+  "A broken deal is a loss, not a gain. Think about who actually benefits from his death.",
+  "Cross out everyone who loses something valuable when Richard dies. Who is left with a real reason?"
+], options:["Sofia","Dr. Whitmore","Eleanor","Thomas"], correctIndex:2,answer:null, body:"Eleanor loses the rights deal: her motive is weak or absent. Sofia avoids a huge financial loss: strong motive. Dr. Whitmore removes the only person who knows his secret: strong motive. Thomas: motive still murky. Marco: inheritance never confirmed; Richard's letter suggests protection, not conflict.", conclusion:"Eleanor is the least likely among the main suspects. The circle is tightening around others."},
+
+{day:17, hints:[
+  "To make a copy of a key you need two things: the original and the tools. Who had both?",
+  "Think back to the tool shed. What did you find there besides the glove?",
+  "Only one person in the chalet has regular access both to the study and to the equipment needed to duplicate a key."
+], options:["Eleanor","Sofia","Thomas","Dr. Whitmore"], correctIndex:2,answer:null, body:"Thomas had access to the study as caretaker. Thomas had a key-cutting machine in the shed. No other guest had both.", conclusion:"The second key is almost certainly Thomas's work. The question now is: when did he use it?"},
+
+{day:18, hints:[
+  "Think about what kind of man Richard was. Did he destroy people, or did he use power over them?",
+  "Look at how Richard treated Sofia and Marco. Did he use his influence as a weapon, or as a warning?",
+  "A man who protects Marco and warns Sofia is not the same man who would publicly destroy a doctor. What does that tell you about the level of threat?"
+], options:["Nonexistent — he had no reason to fear Richard","Real, but not urgent enough on its own","The strongest motive of anyone in the chalet","Purely financial, unrelated to fear"], correctIndex:1,answer:null, body:"Richard used secrets as leverage, not as a public weapon. The doctor lived in chronic fear, not under an immediate threat of exposure. This makes his motive real but not urgent: strong enough to suspect, not strong enough to convict on its own.", conclusion:"Dr. Whitmore had reasons to want Richard gone, but his story tonight sounds more like a man who is exhausted than a man who has killed."},
+
+{day:19, hints:[
+  "The glove is small. Think about who in the chalet would wear a small, elegant glove.",
+  "Now think about who has confirmed access to the study after Richard's death.",
+  "Compare the two lists. Only one name appears on both."
+], options:["Sofia's","Eleanor's","Thomas's","Dr. Whitmore's"], correctIndex:1,answer:null, body:"The glove is small: compatible with Eleanor or Sofia. Sofia has no confirmed access to the study after the death. Eleanor entered the study on Day 4.", conclusion:"The glove almost certainly belongs to Eleanor. But why was it in the shed? Someone hid it there — or Eleanor did."},
+
+{day:20, hints:[
+  "Check the time window you established on Day 11. Does Marco's alibi cover it?",
+  "Now go through the other guests. Who has a confirmed witness for that same window?",
+  "The person with no witnesses and no alibi for 21:35–21:45 is the one who owes you an explanation."
+], options:["Marco","Eleanor","Sofia","Thomas"], correctIndex:3,answer:null, body:"Death window: 21:35–21:45. Marco in the kitchen with Sofia: alibi covers the window, witness confirmed. Eleanor: behind closed doors, no witness. Dr. Whitmore: in the infirmary, no witness. Thomas: walking the corridors, no witness; his logbook places him near the study.", conclusion:"Marco is outside the death window. Thomas remains the only guest without a confirmed alibi at the crucial time."},
+
+{day:21, hints:[
+  "To remove the right pages, you must know what they contain. Who would recognise themselves in the final chapter?",
+  "Think about which manuscript character matches which real guest. Who had most to fear from that last chapter?",
+  "Now combine this with who had unlimited access to the study at any hour. Only one name meets both conditions."
+], options:["Eleanor, to hide the rights deal","Thomas, because the caretaker character exposed him","Sofia, to protect her contract","Marco, to protect himself"], correctIndex:1,answer:null, body:"The final chapter focused on the caretaker character. Thomas matches the caretaker in the manuscript. Thomas had unlimited access to the study as caretaker. No one else had both motive and access.", conclusion:"Thomas tore out the pages that identified him. Richard had already written the solution — Thomas simply removed it."},
+
+{day:22, hints:[
+  "Take each of Thomas's four statements one at a time. Don't judge them together — judge them separately.",
+  "For statement B, look at the generator log again. Does a precise manual shutdown at 21:40 look like a panic response to a fault, or a planned action?",
+  "For statement D, ask yourself: if Thomas never entered the study, why did he need a duplicate key — and why was he in the corridor right outside it at 21:30?"
+], options:["None — all four statements check out","Just one minor detail","Two of his four statements","All four statements"], correctIndex:2,answer:null, body:"Statement A: compatible — the logbook confirms he was walking around, even if he had not admitted it before. Statement B: incompatible — a precise manual shutdown at 21:40 is a planned action, not a reaction to a sudden fault. Statement C: unverifiable — no other duplicate key has been found. Statement D: incompatible — the second key and his position in the corridor at 21:30 directly contradict this claim.", conclusion:"Thomas has said just enough to sound honest, but the evidence contradicts his two most important statements. His version is built to seem credible, not to be true."},
+
+{day:23, hints:[
+  "Go back to Day 3. Whose tea cup was found in the corridor near the study — and why was it never explained?",
+  "On Day 7, Eleanor heard footsteps at 21:20. On Day 11, you remembered going downstairs that night. Put those two moments together.",
+  "On Day 14, Marco said he was not the only one who knew someone was moving around that night. He never finished that sentence. Why not?"
+], options:["Eleanor's figure","Thomas's figure","Sofia's figure","Yours — the protagonist's"], correctIndex:3,answer:null, body:"Day 3: the cup in the corridor was yours — you went down to get something and paused near the study. Day 7: the footsteps Eleanor heard at 21:20 were yours. Day 11: your memory of going downstairs that night was real, not a throwaway detail. Day 14: Marco had seen your figure leaving the corridor near the study before 21:30. He chose not to say so, to protect you.", conclusion:"Marco did not protect you because he thought you were guilty. He protected you because he trusted you — and because he knew your presence in that corridor was innocent. That trust almost cost him his freedom."}
+];
+
+const FINAL_DAY = {
+  options:["Eleanor, the literary agent","Sofia, the young writer","Dr. Whitmore, the doctor","Thomas, the caretaker"],
+  correctIndex:3,
+  who:"Thomas, the caretaker.",
+  motive:"Richard was about to publish The Guest Who Lied, which portrayed and exposed him as the caretaker character.",
+  method:"Duplicate key, generator blackout at 21:40, entry into the study, argument, fatal push, manipulation of the wall clock, hiding of the glove, removal of the manuscript pages.",
+  when:"Between 21:40 and 21:55, during the blackout.",
+  twist:"Marco was in the corridor around 21:20–21:25 and saw the protagonist near the study. He chose not to say so to protect them. That silence cost Marco twenty-three days of suspicion.",
+  conclusion:"Thomas killed Richard because he was afraid of a story. Marco risked his freedom to protect yours. The book in your hands is that story — and you were always part of it."
+};
+
+const state = {};
+DAYS.forEach(d => state[d.day] = { hintsShown:1, answered:false, selectedIndex:null, solved:false });
+state[24] = { hintsShown:0, answered:false, selectedIndex:null, solved:false };
+
+let completionShown = false;
+
+function updateProgress(){
+  const solvedCount = Object.values(state).filter(s=>s.solved).length;
+  document.getElementById('progress-count').textContent = solvedCount;
+  document.getElementById('progress-fill').style.width = (solvedCount/24*100)+'%';
+  DAYS.forEach(d=>{
+    const el = document.querySelector('.door[data-day="'+d.day+'"]');
+    if(el) el.classList.toggle('opened', state[d.day].solved);
+  });
+  const finalEl = document.querySelector('.door[data-day="24"]');
+  if(finalEl) finalEl.classList.toggle('opened', state[24].solved);
+
+  if(solvedCount === 24 && !completionShown){
+    completionShown = true;
+    setTimeout(runFinale, 900);
+  }
+}
+
+function runFinale(){
+  hideBackdrop();
+  const overlay = document.getElementById('finale-overlay');
+  const content = document.getElementById('finale-content');
+  const reviewUrl = document.getElementById('review-link').getAttribute('href');
+  document.getElementById('finale-review-btn').setAttribute('href', reviewUrl);
+
+  overlay.classList.add('show');
+  requestAnimationFrame(()=> overlay.classList.add('visible'));
+
+  const revealContent = ()=>{
+    content.classList.add('visible');
+    try{ window.open(reviewUrl, '_blank', 'noopener'); }catch(e){}
+  };
+
+  if(typeof window.triggerCaseClosed === 'function'){
+    window.triggerCaseClosed(revealContent);
+  }else{
+    setTimeout(revealContent, 500);
+  }
+}
+
+document.getElementById('finale-close').addEventListener('click', ()=>{
+  const overlay = document.getElementById('finale-overlay');
+  const content = document.getElementById('finale-content');
+  overlay.classList.remove('visible');
+  content.classList.remove('visible');
+  setTimeout(()=> overlay.classList.remove('show'), 500);
+});
+
+function attachTilt(el){
+  el.addEventListener('mousemove', (e)=>{
+    const r = el.getBoundingClientRect();
+    const px = (e.clientX - r.left) / r.width - 0.5;
+    const py = (e.clientY - r.top) / r.height - 0.5;
+    el.style.transform = 'rotateY('+(px*14)+'deg) rotateX('+(-py*14)+'deg) translateZ(6px)';
+  });
+  el.addEventListener('mouseleave', ()=>{
+    el.style.transform = '';
+  });
+}
+
+function buildCalendar(){
+  const cal = document.getElementById('calendar');
+  DAYS.forEach(d=>{
+    const btn = document.createElement('button');
+    btn.className = 'door';
+    btn.setAttribute('data-day', d.day);
+    btn.innerHTML = '<span class="num">'+d.day+'</span><span class="lbl">Day</span>';
+    attachTilt(btn);
+    btn.addEventListener('click', ()=>swingOpen(btn, ()=>openDay(d.day)));
+    cal.appendChild(btn);
+  });
+  const finalBtn = document.createElement('button');
+  finalBtn.className = 'door final';
+  finalBtn.setAttribute('data-day','24');
+  finalBtn.innerHTML = '<span class="num">24</span><span class="lbl">Verdict</span>';
+  attachTilt(finalBtn);
+  finalBtn.addEventListener('click', ()=>swingOpen(finalBtn, openFinal));
+  cal.appendChild(finalBtn);
+}
+
+function swingOpen(el, callback){
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if(reduced){ callback(); return; }
+  el.classList.add('swing');
+  setTimeout(()=>{
+    callback();
+    setTimeout(()=>{ el.classList.remove('swing'); el.style.transform=''; }, 50);
+  }, 400);
+}
+
+function renderHints(dayData, s){
+  let html = '<ul class="hint-list">';
+  for(let i=0;i<dayData.hints.length;i++){
+    if(i < s.hintsShown){
+      html += '<li class="hint-item"><span class="hn">Clue '+(i+1)+'</span>\u201c'+dayData.hints[i]+'\u201d</li>';
+    }
+  }
+  html += '</ul>';
+  if(s.hintsShown < dayData.hints.length){
+    html += '<button class="reveal-btn" id="reveal-hint">Reveal next clue ('+s.hintsShown+' / '+dayData.hints.length+')</button>';
+  }
+  return html;
+}
+
+function renderVerdict(dayData, s){
+  const letters = ['A','B','C','D'];
+  let html = '<ul class="mcq-list">';
+  dayData.options.forEach((opt,i)=>{
+    let cls = 'mcq-btn';
+    if(s.answered){
+      if(i === dayData.correctIndex) cls += ' correct';
+      else if(i === s.selectedIndex) cls += ' incorrect';
+      else cls += ' dim';
+    }
+    html += '<li><button class="'+cls+'" data-idx="'+i+'" '+(s.answered?'disabled':'')+'><span class="letter">'+letters[i]+'</span>'+opt+'</button></li>';
+  });
+  html += '</ul>';
+  if(s.answered){
+    const isCorrect = s.selectedIndex === dayData.correctIndex;
+    const icon = isCorrect
+      ? '<svg viewBox="0 0 24 24"><path pathLength="1" d="M4 12.5 L9.5 18 L20 6"/></svg>'
+      : '<svg viewBox="0 0 24 24"><path pathLength="1" d="M6 6 L18 18"/><path pathLength="1" d="M18 6 L6 18"/></svg>';
+    html += '<div class="feedback-banner '+(isCorrect?'correct':'incorrect')+'">'+icon+
+      '<span>'+(isCorrect ? 'Correct — your reasoning holds up.' : 'Not quite — the correct answer is highlighted above.')+'</span>'+
+      '</div>';
+  }
+  return html;
+}
+
+function renderSolution(dayData, s){
+  if(!s.solved){
+    const locked = !s.answered;
+    return '<div class="seal-wrap'+(locked?' locked':'')+'"><div class="seal" id="break-seal">BREAK<br>THE SEAL</div><p class="seal-note">'+(locked ? 'Answer the question above first' : 'Reveal the full solution')+'</p></div>';
+  }
+  let html = '<div class="solution-text show">';
+  if(dayData.answer) html += '<p class="answer-line">'+dayData.answer+'</p>';
+  html += '<p class="solution-body">'+dayData.body+'</p>';
+  if(dayData.conclusion) html += '<p class="conclusion">\u201c'+dayData.conclusion+'\u201d</p>';
+  html += '</div>';
+  return html;
+}
+
+function spawnFromButton(btn, count, kind){
+  const isRed = kind === 'redshard';
+  for(let i=0;i<count;i++){
+    const el = document.createElement('div');
+    el.className = isRed ? 'redshard' : 'spark';
+    const angle = isRed ? (Math.random()*Math.PI*2) : (-Math.PI/2 + (Math.random()-0.5)*1.8);
+    const dist = isRed ? (30 + Math.random()*40) : (26 + Math.random()*42);
+    el.style.setProperty('--dx', (Math.cos(angle)*dist)+'px');
+    el.style.setProperty('--dy', (Math.sin(angle)*dist - (isRed?0:10))+'px');
+    if(isRed) el.style.setProperty('--rot', (Math.random()*360-180)+'deg');
+    if(!isRed){
+      const colors = ['#e3a857','#f2cf99','#eef2f7'];
+      el.style.background = colors[i % colors.length];
+      el.style.boxShadow = '0 0 6px rgba(227,168,87,0.8)';
+    }
+    btn.appendChild(el);
+    requestAnimationFrame(()=> el.classList.add(isRed ? 'fly' : 'pop'));
+    setTimeout(()=> el.remove(), 700);
+  }
+}
+
+function addCrackOverlay(btn){
+  const svg = document.createElementNS('http://www.w3.org/2000/svg','svg');
+  svg.setAttribute('class','crack-svg');
+  svg.setAttribute('viewBox','0 0 100 100');
+  svg.setAttribute('preserveAspectRatio','none');
+  const paths = [
+    'M20 50 L45 30 L60 55 L85 40',
+    'M20 50 L40 70 L65 60 L80 75',
+    'M45 30 L50 10',
+    'M60 55 L75 20'
+  ];
+  paths.forEach((d,i)=>{
+    const p = document.createElementNS('http://www.w3.org/2000/svg','path');
+    p.setAttribute('d', d);
+    p.setAttribute('pathLength','1');
+    p.style.animationDelay = (i*0.05)+'s';
+    svg.appendChild(p);
+  });
+  btn.appendChild(svg);
+  setTimeout(()=> svg.remove(), 700);
+}
+
+function showStamp(panel, isCorrect){
+  const stamp = document.createElement('div');
+  stamp.className = 'stamp ' + (isCorrect?'correct':'incorrect') + ' slam';
+  stamp.style.setProperty('--rot', isCorrect ? '-9deg' : '8deg');
+  stamp.textContent = isCorrect ? 'Confirmed' : 'Wrong lead';
+  panel.appendChild(stamp);
+  setTimeout(()=>{
+    stamp.classList.remove('slam');
+    stamp.classList.add('fade-out');
+    setTimeout(()=> stamp.remove(), 420);
+  }, 620);
+}
+
+function playCorrectEffect(btn, panelBody, panelEl){
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if(reduced) return;
+  btn.classList.add('correct-flash');
+  spawnFromButton(btn, 12, 'spark');
+  panelBody.classList.add('flash-correct');
+  setTimeout(()=> panelBody.classList.remove('flash-correct'), 750);
+  if(panelEl){
+    showStamp(panelEl, true);
+    panelEl.classList.add('impact-correct');
+    setTimeout(()=> panelEl.classList.remove('impact-correct'), 450);
+  }
+}
+
+function playIncorrectEffect(btn, panelBody, panelEl){
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if(reduced) return;
+  btn.classList.add('wrong-shake');
+  addCrackOverlay(btn);
+  spawnFromButton(btn, 8, 'redshard');
+  panelBody.classList.add('flash-wrong');
+  setTimeout(()=> panelBody.classList.remove('flash-wrong'), 750);
+  if(panelEl){
+    showStamp(panelEl, false);
+    panelEl.classList.add('impact-wrong');
+    setTimeout(()=> panelEl.classList.remove('impact-wrong'), 550);
+  }
+}
+
+function shatterSeal(sealEl, onDone){
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if(reduced){ onDone(); return; }
+  sealEl.classList.add('breaking');
+  const wrap = sealEl.parentElement;
+  for(let i=0;i<10;i++){
+    const shard = document.createElement('div');
+    shard.className = 'shard';
+    const angle = Math.random()*Math.PI*2;
+    const dist = 60 + Math.random()*70;
+    shard.style.setProperty('--dx', (Math.cos(angle)*dist)+'px');
+    shard.style.setProperty('--dy', (Math.sin(angle)*dist - 20)+'px');
+    shard.style.setProperty('--rot', (Math.random()*400-200)+'deg');
+    shard.style.clipPath = 'polygon(0 0, 100% 0, 60% 100%)';
+    wrap.appendChild(shard);
+    requestAnimationFrame(()=> shard.classList.add('fly'));
+  }
+  setTimeout(onDone, 380);
+}
+
+function bindRevealHint(dayNum){
+  const revealBtn = document.getElementById('reveal-hint');
+  if(revealBtn){
+    revealBtn.addEventListener('click', ()=>{
+      state[dayNum].hintsShown++;
+      document.getElementById('hints-zone').innerHTML = renderHints(DAYS.find(d=>d.day===dayNum), state[dayNum]);
+      bindRevealHint(dayNum);
+    });
+  }
+}
+
+function bindVerdictButtons(dayNum, dayData){
+  document.querySelectorAll('#verdict-zone .mcq-btn').forEach(btn=>{
+    btn.addEventListener('click', ()=>{
+      const s = state[dayNum];
+      if(s.answered) return;
+      const idx = parseInt(btn.getAttribute('data-idx'), 10);
+      const isCorrect = idx === dayData.correctIndex;
+      document.querySelectorAll('#verdict-zone .mcq-btn').forEach(b=> b.disabled = true);
+      const panelEl = document.getElementById('panel');
+      const panelBody = document.querySelector('.panel-body');
+      const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if(isCorrect) playCorrectEffect(btn, panelBody, panelEl);
+      else playIncorrectEffect(btn, panelBody, panelEl);
+      setTimeout(()=>{
+        s.answered = true;
+        s.selectedIndex = idx;
+        document.getElementById('verdict-zone').innerHTML = renderVerdict(dayData, s);
+        document.getElementById('solution-zone').innerHTML = renderSolution(dayData, s);
+        bindVerdictButtons(dayNum, dayData);
+        bindSealButton(dayNum, dayData);
+      }, reduced ? 0 : 620);
+    });
+  });
+}
+
+function bindSealButton(dayNum, dayData){
+  const sealBtn = document.getElementById('break-seal');
+  if(sealBtn && state[dayNum].answered){
+    sealBtn.addEventListener('click', ()=>{
+      shatterSeal(sealBtn, ()=>{
+        state[dayNum].solved = true;
+        updateProgress();
+        document.getElementById('solution-zone').innerHTML = renderSolution(dayData, state[dayNum]);
+      });
+    });
+  }
+}
+
+function attachPanelEvents(dayNum){
+  const dayData = DAYS.find(d=>d.day===dayNum);
+  document.getElementById('close-panel').addEventListener('click', hideBackdrop);
+  bindRevealHint(dayNum);
+  bindVerdictButtons(dayNum, dayData);
+  bindSealButton(dayNum, dayData);
+}
+
+function openDay(dayNum){
+  const dayData = DAYS.find(d=>d.day===dayNum);
+  const s = state[dayNum];
+  const panel = document.getElementById('panel');
+  panel.className = 'panel';
+  panel.innerHTML =
+    '<div class="panel-top">'+
+      '<div><span class="day-tag">Case file · Day '+String(dayNum).padStart(2,'0')+'</span><h2>December '+dayNum+'</h2></div>'+
+      '<button class="close-btn" id="close-panel" aria-label="Close">&times;</button>'+
+    '</div>'+
+    '<div class="panel-body">'+
+      '<div class="section-label">Progressive hints</div>'+
+      '<div id="hints-zone">'+renderHints(dayData, s)+'</div>'+
+      '<div class="solution-block">'+
+        '<div class="section-label">Your verdict</div>'+
+        '<div id="verdict-zone">'+renderVerdict(dayData, s)+'</div>'+
+      '</div>'+
+      '<div class="solution-block">'+
+        '<div class="section-label">Complete solution</div>'+
+        '<div id="solution-zone">'+renderSolution(dayData, s)+'</div>'+
+      '</div>'+
+    '</div>';
+  attachPanelEvents(dayNum);
+  showBackdrop();
+}
+
+function openFinal(){
+  const s = state[24];
+  const panel = document.getElementById('panel');
+  panel.className = 'panel final-panel';
+  panel.innerHTML =
+    '<div class="panel-top">'+
+      '<div><span class="day-tag">Case file · Day 24</span><h2>The verdict</h2></div>'+
+      '<button class="close-btn" id="close-panel" aria-label="Close">&times;</button>'+
+    '</div>'+
+    '<div class="panel-body">'+
+      '<div class="section-label">Not applicable</div>'+
+      '<p class="hint-item">\u201cNo new clue today. It is time to re-read what you have gathered \u2014 or break the seal right now.\u201d</p>'+
+      '<div class="solution-block">'+
+        '<div class="section-label">Who did it?</div>'+
+        '<div id="verdict-zone-final">'+renderVerdict(FINAL_DAY, s)+'</div>'+
+      '</div>'+
+      '<div class="solution-block">'+
+        '<div class="section-label">The truth</div>'+
+        '<div id="solution-zone-final">'+renderFinalSolution(s)+'</div>'+
+      '</div>'+
+    '</div>';
+
+  document.getElementById('close-panel').addEventListener('click', hideBackdrop);
+  bindFinalVerdictButtons();
+  bindFinalSeal();
+  showBackdrop();
+}
+
+function renderFinalSolution(s){
+  if(!s.solved){
+    const locked = !s.answered;
+    return '<div class="seal-wrap'+(locked?' locked':'')+'"><div class="seal" id="break-seal-final">BREAK<br>THE SEAL</div><p class="seal-note">'+(locked ? 'Answer above first' : 'Discover who killed Richard')+'</p></div>';
+  }
+  return '<div class="solution-text show">'+
+      '<div class="final-meta">'+
+        '<div class="final-row"><span class="k">Killer</span><span class="v">'+FINAL_DAY.who+'</span></div>'+
+        '<div class="final-row"><span class="k">Motive</span><span class="v">'+FINAL_DAY.motive+'</span></div>'+
+        '<div class="final-row"><span class="k">Method</span><span class="v">'+FINAL_DAY.method+'</span></div>'+
+        '<div class="final-row"><span class="k">When</span><span class="v">'+FINAL_DAY.when+'</span></div>'+
+        '<div class="final-row"><span class="k">Twist</span><span class="v">'+FINAL_DAY.twist+'</span></div>'+
+      '</div>'+
+      '<p class="conclusion">\u201c'+FINAL_DAY.conclusion+'\u201d</p>'+
+    '</div>';
+}
+
+function bindFinalVerdictButtons(){
+  document.querySelectorAll('#verdict-zone-final .mcq-btn').forEach(btn=>{
+    btn.addEventListener('click', ()=>{
+      const s = state[24];
+      if(s.answered) return;
+      const idx = parseInt(btn.getAttribute('data-idx'), 10);
+      const isCorrect = idx === FINAL_DAY.correctIndex;
+      document.querySelectorAll('#verdict-zone-final .mcq-btn').forEach(b=> b.disabled = true);
+      const panelEl = document.getElementById('panel');
+      const panelBody = document.querySelector('.panel-body');
+      const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if(isCorrect) playCorrectEffect(btn, panelBody, panelEl);
+      else playIncorrectEffect(btn, panelBody, panelEl);
+      setTimeout(()=>{
+        s.answered = true;
+        s.selectedIndex = idx;
+        document.getElementById('verdict-zone-final').innerHTML = renderVerdict(FINAL_DAY, s);
+        document.getElementById('solution-zone-final').innerHTML = renderFinalSolution(s);
+        bindFinalVerdictButtons();
+        bindFinalSeal();
+      }, reduced ? 0 : 620);
+    });
+  });
+}
+
+function bindFinalSeal(){
+  const sealBtn = document.getElementById('break-seal-final');
+  if(sealBtn && state[24].answered){
+    sealBtn.addEventListener('click', ()=>{
+      shatterSeal(sealBtn, ()=>{
+        state[24].solved = true;
+        updateProgress();
+        document.getElementById('solution-zone-final').innerHTML = renderFinalSolution(state[24]);
+      });
+    });
+  }
+}
+
+function showBackdrop(){
+  document.getElementById('backdrop').classList.add('show');
+  document.body.style.overflow = 'hidden';
+}
+function hideBackdrop(){
+  document.getElementById('backdrop').classList.remove('show');
+  document.body.style.overflow = '';
+}
+document.getElementById('backdrop').addEventListener('click', (e)=>{
+  if(e.target.id === 'backdrop') hideBackdrop();
+});
+document.addEventListener('keydown', (e)=>{
+  if(e.key === 'Escape') hideBackdrop();
+});
+
+function initScene(){
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const canvas = document.getElementById('scene-canvas');
+  if(reduced || typeof THREE === 'undefined'){ canvas.style.display='none'; return; }
+
+  const renderer = new THREE.WebGLRenderer({ canvas, alpha:true, antialias:true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.setSize(window.innerWidth, window.innerHeight);
+
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(45, window.innerWidth/window.innerHeight, 0.1, 2000);
+  camera.position.set(0, 0, 620);
+
+  const clockGroup = new THREE.Group();
+  scene.add(clockGroup);
+
+  const ringGeo = new THREE.TorusGeometry(150, 4, 16, 100);
+  const ringMat = new THREE.MeshStandardMaterial({ color:0x3a4a6e, metalness:0.6, roughness:0.4, transparent:true, opacity:0.5 });
+  const ring = new THREE.Mesh(ringGeo, ringMat);
+  clockGroup.add(ring);
+
+  const ring2Geo = new THREE.TorusGeometry(126, 1.6, 12, 100);
+  const ring2 = new THREE.Mesh(ring2Geo, new THREE.MeshStandardMaterial({ color:0x24314f, metalness:0.4, roughness:0.6, transparent:true, opacity:0.4 }));
+  clockGroup.add(ring2);
+
+  const emberMat = new THREE.MeshStandardMaterial({ color:0xe3a857, metalness:0.3, roughness:0.5, emissive:0x3a2a10, emissiveIntensity:0.5 });
+  const hourHand = new THREE.Mesh(new THREE.BoxGeometry(6, 70, 4), emberMat);
+  hourHand.position.y = 32;
+  const hourPivot = new THREE.Group();
+  hourPivot.add(hourHand);
+  clockGroup.add(hourPivot);
+
+  const frostMat = new THREE.MeshStandardMaterial({ color:0xeef2f7, metalness:0.2, roughness:0.6 });
+  const minHand = new THREE.Mesh(new THREE.BoxGeometry(3.5, 105, 3), frostMat);
+  minHand.position.y = 48;
+  const minPivot = new THREE.Group();
+  minPivot.add(minHand);
+  clockGroup.add(minPivot);
+
+  const bloodMat = new THREE.MeshStandardMaterial({ color:0xb3242f, metalness:0.2, roughness:0.5 });
+  const centerCap = new THREE.Mesh(new THREE.SphereGeometry(7, 20, 20), bloodMat);
+  clockGroup.add(centerCap);
+
+  const crackMat = new THREE.LineBasicMaterial({ color:0x2c3a5c, transparent:true, opacity:0.8 });
+  function addCrack(points){
+    const geo = new THREE.BufferGeometry().setFromPoints(points.map(p=>new THREE.Vector3(p[0],p[1],p[2]||6)));
+    const line = new THREE.Line(geo, crackMat);
+    clockGroup.add(line);
+  }
+  addCrack([[0,0,6],[-60,90,6],[-70,110,6]]);
+  addCrack([[0,0,6],[95,55,6],[130,70,6]]);
+  addCrack([[0,0,6],[70,-95,6],[85,-125,6]]);
+  addCrack([[0,0,6],[-50,-110,6],[-60,-140,6]]);
+
+  clockGroup.position.set(0, 40, -260);
+  clockGroup.rotation.x = 0.15;
+
+  const ambient = new THREE.AmbientLight(0x2a3a5c, 1.1);
+  scene.add(ambient);
+  const emberLight = new THREE.PointLight(0xe3a857, 1.4, 900);
+  emberLight.position.set(-200, 150, 200);
+  scene.add(emberLight);
+  const iceLight = new THREE.PointLight(0x6f93bc, 1.1, 900);
+  iceLight.position.set(250, -100, 150);
+  scene.add(iceLight);
+
+  const snowCount = window.innerWidth < 700 ? 260 : 480;
+  const snowGeo = new THREE.BufferGeometry();
+  const positions = new Float32Array(snowCount*3);
+  const speeds = new Float32Array(snowCount);
+  for(let i=0;i<snowCount;i++){
+    positions[i*3] = (Math.random()-0.5)*1400;
+    positions[i*3+1] = (Math.random()-0.5)*1000;
+    positions[i*3+2] = (Math.random()-0.5)*900 - 100;
+    speeds[i] = 0.4 + Math.random()*0.9;
+  }
+  snowGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  const snowMat = new THREE.PointsMaterial({ color:0xeef2f7, size:2.6, transparent:true, opacity:0.55, sizeAttenuation:true });
+  const snow = new THREE.Points(snowGeo, snowMat);
+  scene.add(snow);
+
+  let mouseX = 0, mouseY = 0;
+  window.addEventListener('mousemove', (e)=>{
+    mouseX = (e.clientX / window.innerWidth - 0.5);
+    mouseY = (e.clientY / window.innerHeight - 0.5);
+  });
+
+  function onResize(){
+    camera.aspect = window.innerWidth/window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+  }
+  window.addEventListener('resize', onResize);
+
+  let finaleActive = false, finaleStart = 0, finaleDone = false, finaleCallback = null;
+  const finaleDuration = 3000;
+  const baseCamZ = 620;
+  const baseEmberIntensity = 1.4, baseIceIntensity = 1.1;
+
+  window.triggerCaseClosed = function(cb){
+    finaleActive = true;
+    finaleDone = false;
+    finaleStart = performance.now();
+    finaleCallback = cb;
+  };
+
+  function animate(){
+    requestAnimationFrame(animate);
+
+    const pos = snowGeo.attributes.position.array;
+    for(let i=0;i<snowCount;i++){
+      pos[i*3+1] -= speeds[i] * (finaleActive ? 1.8 : 1);
+      if(pos[i*3+1] < -500){ pos[i*3+1] = 500; }
+    }
+    snowGeo.attributes.position.needsUpdate = true;
+
+    if(finaleActive){
+      const t = Math.min((performance.now() - finaleStart) / finaleDuration, 1);
+      const ease = t<0.5 ? 2*t*t : -1+(4-2*t)*t;
+      camera.position.x *= 0.94;
+      camera.position.y *= 0.94;
+      camera.position.z = baseCamZ - ease*400;
+      camera.lookAt(0,20,-200);
+      clockGroup.rotation.y += 0.012 + ease*0.28;
+      clockGroup.rotation.x = 0.15 * (1-ease);
+      hourPivot.rotation.z *= 0.94;
+      minPivot.rotation.z *= 0.94;
+      crackMat.opacity = 0.85 * (1-ease);
+      crackMat.color.setHex(ease < 0.5 ? 0x2c3a5c : 0xe3a857);
+      emberLight.intensity = baseEmberIntensity + ease*4.5;
+      iceLight.intensity = baseIceIntensity * (1-ease*0.7);
+
+      renderer.render(scene, camera);
+
+      if(t >= 1 && !finaleDone){
+        finaleDone = true;
+        finaleActive = false;
+        if(typeof finaleCallback === 'function') finaleCallback();
+      }
+      return;
+    }
+
+    const now = new Date();
+    const h = (now.getHours()%12) + now.getMinutes()/60;
+    const m = now.getMinutes() + now.getSeconds()/60;
+    hourPivot.rotation.z = -h * (Math.PI/6);
+    minPivot.rotation.z = -m * (Math.PI/30);
+    clockGroup.rotation.y += 0.0015;
+
+    camera.position.x += (mouseX*60 - camera.position.x)*0.02;
+    camera.position.y += (-mouseY*40 - camera.position.y)*0.02;
+    camera.lookAt(0,20,-200);
+
+    renderer.render(scene, camera);
+  }
+  animate();
+}
+
+const REVIEW_URL = "PASTE-YOUR-AMAZON-REVIEW-LINK-HERE";
+document.getElementById('review-link').setAttribute('href', REVIEW_URL);
+
+buildCalendar();
+updateProgress();
+initScene();
+</script>
+
+</body>
+</html>
